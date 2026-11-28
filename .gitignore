@@ -1,0 +1,14 @@
+build/
+build-device/
+DerivedData/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.ipa
+*.dSYM/
+.env
+.env.*
+*.p12
+*.mobileprovision
+*.key
+*.pem
