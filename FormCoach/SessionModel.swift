@@ -24,6 +24,7 @@ final class SessionModel {
     private(set) var personVisible = false
     private(set) var finished = false
     private(set) var errorMessage: String?
+    private(set) var cameraPermissionDenied = false
 
     private(set) var counting = false
     private(set) var countdown: Int?
@@ -102,6 +103,7 @@ final class SessionModel {
         } catch {
             guard active else { return }
             errorMessage = error.localizedDescription
+            if let cameraError = error as? CoachError, case .cameraDenied = cameraError { cameraPermissionDenied = true }
             stop()
         }
     }

@@ -8,16 +8,17 @@ Form Coach is a personal iPhone app for exercise form review. It uses Apple Visi
 2. Select the FormCoach target. Open Signing & Capabilities and select your team.
 3. Connect an iPhone with iOS 18 or later. Select it as the run destination.
 4. Build and run.
-5. To use Gemini, open Settings in the app. Enter your API key. Tap **Check connection**, then **Done**.
+5. To use Gemini, open Settings in the app. Enter your API key. Tap **Check connection**, then **Save**.
 
 The connection check reads model metadata. It does not submit a workout or generate a review.
 
 ## Use the app
 
-- Select an exercise and a camera. Open the camera, then tap **Start set**. The 10-second countdown gives you time to move into position. Counting starts after the countdown.
+- Tap **Change** to select an exercise. Use the star to save a favorite. Select a camera. Open the camera, then tap **Start set**. The 10-second countdown gives you time to move into position. Counting starts after the countdown.
 - To use a recording, tap **Analyze a video**. Analysis starts when the video opens.
-- End the set with the close button. Completed reps are saved on the phone.
-- Open **Saved sets** with the clock button. Open a set to read its measurements and saved review. Swipe a set to delete it.
+- Tap **Finish set** to end the set. Completed reps are saved on the phone.
+- Open **Saved sets** with the clock button. Open a set to read its measurements and saved review. Search by exercise or browse by date. Swipe a set to delete it. Tap **Undo** to restore the last deletion.
+- Settings has System, Light, and Dark themes. Unsaved API-key edits require Save or Discard.
 - If the app enters the background, it ends the current set and saves completed reps.
 
 ## Data flow
@@ -41,6 +42,10 @@ Build checks and local regression results are recorded in `CONTEXT.md`. Local ch
 The exercise thresholds are initial values. Camera position and joint visibility affect the measurements. A tracking gap discards the current incomplete rep. A rep with no flags is not proof of correct form. Vision body tracking needs a real iPhone for app validation; the simulator can display the interface.
 
 Real camera sessions, headphone speech, and a live Gemini review still need a device check.
+
+## Design review
+
+This iteration uses the [Appllama app design skill](https://github.com/Appllama/appllama-skills/tree/main/skills/appllama-app-design-skill): native navigation, semantic surfaces, one action accent, large text, and simulator flow checks. The project remains native SwiftUI. The Appllama screen-library connector was not available.
 
 ## Source map
 

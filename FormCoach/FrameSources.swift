@@ -7,7 +7,7 @@ enum CoachError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraDenied: return "Camera access is off. Turn it on in Settings › Form Coach."
-        case .noCamera: return "No camera available (the simulator has none — try a video instead)."
+        case .noCamera: return "No camera is available. Use an iPhone to record a set."
         case .noVideoTrack: return "That file has no video track."
         case .cannotRead: return "Couldn't read that video."
         }

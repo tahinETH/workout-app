@@ -8,11 +8,11 @@ Personal (never released) iOS app "Form Coach". Watches you exercise (live camer
 |---|---|---|
 | CONTEXT.md | This file | active |
 | FormCoach.xcodeproj/project.pbxproj | Hand-written project, synchronized `FormCoach/` folder (new .swift files need no project edits). iOS 18+, Swift 5 mode, signing team empty | done |
-| FormCoach/FormCoachApp.swift | App entry, dark mode | done |
-| FormCoach/HomeView.swift | Grouped exercise list (remembers choice), back/front camera, Start / Analyze a video, gear → Settings | done |
+| FormCoach/FormCoachApp.swift | App entry, system/light/dark appearance | done |
+| FormCoach/HomeView.swift | Selected exercise, searchable catalog sheet, favorites, camera/video actions, recent sets | done |
 | FormCoach/SettingsView.swift | Keychain key, connection check, automatic review, photo-sharing and voice controls | done |
-| FormCoach/SessionHistory.swift | Atomic local history writes, reload, deletion, and failure handling | done |
-| FormCoach/HistoryView.swift | Saved sets, shared rep details, and saved Gemini reviews | done |
+| FormCoach/SessionHistory.swift | Atomic local history writes, reload, deletion, Undo, and set statistics | done |
+| FormCoach/HistoryView.swift | Searchable saved sets by day, set overview, expandable rep details, saved Gemini reviews | done |
 | FormCoach/Pose.swift | `Joint`/`Part`/`BodySide`, `Pose` (pixel coords, top-left origin, smoothing), `Frame`, `FrameProcessor` (Vision body pose + CGImage) | done |
 | FormCoach/FrameSources.swift | `CameraSource` (AVCapture 720p, upright, unmirrored) and `VideoFileSource` (AVAssetReader, real-time paced) | done |
 | FormCoach/Exercise.swift | Engine: `FrameMetrics` + `Measure.frame` (all angles for every frame), `Rule` (metric, phase, aggregate, limits, cue, red segments), `Exercise` (rep signal, thresholds, rules, overlay labels), live flags, per-rep evaluation | done |
@@ -95,3 +95,31 @@ Google REST documentation was read for structured output and model metadata:
 - https://ai.google.dev/api/models
 
 `DECISIONS.md` records the user instructions and implementation choices. `README.md` has setup steps and the current data flow.
+
+
+## Appllama design iteration — 2026-11-29
+
+Implemented:
+- A home screen with the selected exercise, setup text, camera/video actions, and recent sets.
+- A searchable exercise sheet with persistent favorites and selection feedback.
+- Saved sets grouped by day, exercise search, atomic delete/Undo, and a repeat-set action.
+- Set totals, flagged and unassessed rep counts, average timing, grouped flags, and expandable rep details.
+- System, Light, and Dark themes with one adaptive green action accent.
+- Wrapping action labels at accessibility text sizes. Camera-control icons stay inside 44-point buttons.
+- Camera errors have a direct exit. Closing setup does not create an empty summary. Completed reps remain available after an error.
+- Cancelled video imports cannot open a late session. Temporary files are removed.
+- Gemini setup is offered when the API key is absent. Unsaved key edits have a native discard confirmation.
+
+Design input:
+- Installed and applied `appllama-usage` and `appllama-app-design-skill` from https://github.com/Appllama/appllama-skills.
+- The Appllama screen-library connector was not available. Reviewed the public Strong reference image and public feature descriptions. This is not a completed 10-screen-per-type benchmark review.
+- The UI swipe search had no matches. No swipe IDs were used.
+
+Verification:
+- Simulator build-for-testing and unsigned iPhone Release build passed.
+- 29 scratch regression assertions passed, including atomic history restore, restore idempotency, set statistics, tracking recovery, and mocked Gemini responses.
+- iPhone SE (3rd generation), iOS 18.3, dark theme: the five UI flows passed across the initial and corrected runs. Checks cover favorites/selection persistence, camera error exit, history/detail/delete/Undo, accessibility XXXL, photo-picker cancel, unsaved-key discard, edge-swipe back, and return from the background.
+- iPhone 17 Pro, iOS 26.3, light theme: all five flows passed across the initial and corrected runs. The final run passed favorites/camera exit, accessibility XXXL, unsaved-key discard, edge-swipe back, and return from the background. Result: `/tmp/formcoach-ui/appllama-pro-fix.xcresult`.
+- Screen recordings and screenshots are in `/tmp/formcoach-ui`. UI tests use the separate `com.furkangok.FormCoach.UIReview` app and sample history. No test target or fixture was added to the repository.
+- Reviewed stills and sampled frame sequences. Instruments reported that Animation Hitches is unsupported on this simulator. Full-speed motion quality and sustained 60 fps on a physical Release device are not established.
+- Live camera tracking, live Gemini review, and headphone speech still need a real-device check.

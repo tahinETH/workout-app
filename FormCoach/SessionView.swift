@@ -16,20 +16,41 @@ struct SessionView: View {
         ZStack {
             VStack(spacing: 0) {
                 topBar
-                Spacer()
                 if let err = model.errorMessage {
-                    pill(err, color: bad)
-                } else if model.frame != nil && !model.personVisible {
-                    pill("Step into frame — head to feet visible", color: .orange)
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Image(systemName: "camera.badge.ellipsis").font(.largeTitle)
+                            Text(err).multilineTextAlignment(.center)
+                            if model.cameraPermissionDenied {
+                                Button("Open Settings") {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                                }.buttonStyle(.borderedProminent)
+                            }
+                            Button { endOrClose() } label: {
+                                SessionActionLabel(title: model.reps.isEmpty ? "Back to exercises" : "Review set", symbol: "arrow.left", primary: false)
+                            }
+                            .buttonStyle(ActionPressStyle())
+                        }
+                        .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .padding(.horizontal, 20).padding(.top, 20)
+                    }
+                } else {
+                    Spacer()
+                    if model.frame != nil && !model.personVisible {
+                        pill("Step into frame — head to feet visible", color: .orange)
+                    }
+                    Spacer()
+                    bottomPanel
                 }
-                Spacer()
-                bottomPanel
             }
 
-            HStack {
-                Spacer()
-                RangeBar(progress: model.output?.progress ?? 0, target: model.exercise.target)
-                    .padding(.trailing, 10)
+            if model.errorMessage == nil, model.output?.trackingValid == true {
+                HStack {
+                    Spacer()
+                    RangeBar(progress: model.output?.progress ?? 0, target: model.exercise.target)
+                        .padding(.trailing, 10)
+                }
+                .allowsHitTesting(false)
             }
         }
         .background {
@@ -39,7 +60,9 @@ struct SessionView: View {
         .task { await model.start() }
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { model.finish() }
+            if phase == .background, !showSummary {
+                endOrClose()
+            }
         }
         .onChange(of: model.finished) { _, done in if done { showSummary = true } }
         .sheet(isPresented: $showSummary, onDismiss: { dismiss() }) {
@@ -47,33 +70,43 @@ struct SessionView: View {
         }
     }
 
+    private func endOrClose() {
+        if !model.reps.isEmpty || (model.errorMessage == nil && (model.counting || model.isVideo)) {
+            model.finish()
+        } else {
+            model.stop()
+            dismiss()
+        }
+    }
+
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button {
-                model.finish()
+                endOrClose()
             } label: {
-                Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40)
+                Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
                     .background(.black.opacity(0.5), in: .circle)
             }
-            .accessibilityLabel("End set")
+            .accessibilityLabel(model.counting || model.isVideo ? "End set" : "Close camera")
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.exercise.title.uppercased()).font(.headline.weight(.heavy))
-                Text(model.output?.pose == nil ? "Looking for you…" : (model.output?.view.rawValue ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(model.exercise.title).font(.headline.weight(.heavy)).lineLimit(2)
+                Text(model.errorMessage != nil ? "Session unavailable" : (model.output?.pose == nil ? "Looking for you…" : (model.output?.view.rawValue ?? "")))
+                    .font(.caption).foregroundStyle(.white.opacity(0.65))
             }
             Spacer()
             Button { model.muted.toggle() } label: {
                 Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.headline).frame(width: 40, height: 40)
+                    .font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
                     .background(.black.opacity(0.5), in: .circle)
             }
+            .accessibilityLabel(model.muted ? "Enable voice" : "Mute voice")
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.top, 8)
     }
 
     @ViewBuilder private var bottomPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if !model.isVideo && !model.counting {
                 if let seconds = model.countdown {
                     Text("Start in \(seconds)").font(.largeTitle.bold().monospacedDigit())
@@ -81,10 +114,10 @@ struct SessionView: View {
                     Button("Cancel countdown") { model.cancelCountdown() }.buttonStyle(.bordered)
                 } else {
                     Button { model.beginCountdown() } label: {
-                        Label("Start set · 10 seconds", systemImage: "timer")
-                            .frame(maxWidth: .infinity)
+                        SessionActionLabel(title: "Start set · 10 seconds", symbol: "timer", primary: true)
+                            .environment(\.colorScheme, .dark)
                     }
-                    .buttonStyle(.borderedProminent).tint(.green)
+                    .buttonStyle(ActionPressStyle())
                     .disabled(model.frame == nil || model.errorMessage != nil)
                 }
             }
@@ -93,9 +126,9 @@ struct SessionView: View {
                     Text("Rep \(rep.number)").font(.title2.weight(.bold).monospacedDigit())
                     Spacer()
                     Text("peak \(rep.descent, specifier: "%.1f")s · return \(rep.ascent, specifier: "%.1f")s")
-                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.65))
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), alignment: .leading)], spacing: 8) {
                     ForEach(rep.checks) { c in
                         HStack(spacing: 6) {
                             Circle().fill(c.ok ? good : bad).frame(width: 10, height: 10)
@@ -106,13 +139,20 @@ struct SessionView: View {
                 }
             } else {
                 Text(model.isVideo ? "Analyzing video…" : (model.counting ? "Set in progress" : "Set up the camera")).font(.headline)
-                Text(model.exercise.setupTip).font(.footnote).foregroundStyle(.secondary)
+                Text(model.exercise.setupTip).font(.footnote).foregroundStyle(.white.opacity(0.65))
+            }
+            if model.counting || model.isVideo {
+                Button { model.finish() } label: {
+                    SessionActionLabel(title: "Finish set", symbol: "stop.fill", primary: false)
+                        .environment(\.colorScheme, .dark)
+                }
+                .buttonStyle(ActionPressStyle())
             }
         }
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.black.opacity(0.72), in: .rect(cornerRadius: 18))
+        .background(.black.opacity(0.72), in: .rect(cornerRadius: 16))
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
 
@@ -260,6 +300,8 @@ struct RangeBar: View {
 struct SummaryView: View {
     let model: SessionModel
     @State private var reviewAttempt = 0
+    @State private var showSettings = false
+    @State private var hasAPIKey = !(Keychain.get(Keychain.geminiKey) ?? "").isEmpty
     @Environment(\.dismiss) private var dismiss
     private var exercise: Exercise { model.exercise }
     private var reps: [RepResult] { model.reps }
@@ -271,10 +313,11 @@ struct SummaryView: View {
                     Section { Text(error).foregroundStyle(.orange) }
                 }
                 if reps.isEmpty {
-                    Text("No complete reps detected.")
+                    ContentUnavailableView("No complete reps", systemImage: "figure.strengthtraining.traditional",
+                        description: Text("Keep the required joints in view. Start at rest and complete the movement."))
                 } else {
-                    coachSection
                     RepSections(reps: reps)
+                    coachSection
                     if let error = model.saveError {
                         Section {
                             Text(error).foregroundStyle(.red)
@@ -285,8 +328,11 @@ struct SummaryView: View {
             }
             .navigationTitle(exercise.title)
             .toolbar { Button("Done") { dismiss() } }
+            .sheet(isPresented: $showSettings, onDismiss: {
+                hasAPIKey = !(Keychain.get(Keychain.geminiKey) ?? "").isEmpty
+            }) { SettingsView() }
             .task(id: reviewAttempt) {
-                if reviewAttempt > 0 || model.coachingEnabled {
+                if hasAPIKey, reviewAttempt > 0 || model.coachingEnabled {
                     switch model.review {
                     case .idle, .failed: await model.requestReview()
                     default: break
@@ -300,9 +346,13 @@ struct SummaryView: View {
         Section("Coach · Gemini") {
             switch model.review {
             case .idle:
-                Button("Get coaching feedback") { reviewAttempt += 1 }
+                if hasAPIKey {
+                    Button("Get coaching feedback") { reviewAttempt += 1 }
+                } else {
+                    Button("Set up Gemini") { showSettings = true }
+                }
             case .loading:
-                HStack(spacing: 10) { ProgressView(); Text("Reviewing your set…").foregroundStyle(.secondary) }
+                HStack(spacing: 12) { ProgressView(); Text("Reviewing your set…").foregroundStyle(.secondary) }
             case .failed(let msg):
                 Text(msg).foregroundStyle(bad)
                 Button("Try again") { reviewAttempt += 1 }

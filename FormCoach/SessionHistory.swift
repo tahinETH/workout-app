@@ -43,8 +43,17 @@ final class SessionHistory {
         return write(updated)
     }
 
-    func delete(ids: Set<UUID>) {
-        _ = write(sessions.filter { !ids.contains($0.id) })
+    @discardableResult
+    func delete(ids: Set<UUID>) -> [SavedSession] {
+        let removed = sessions.filter { ids.contains($0.id) }
+        return write(sessions.filter { !ids.contains($0.id) }) ? removed : []
+    }
+
+    @discardableResult
+    func restore(_ removed: [SavedSession]) -> Bool {
+        let existing = Set(sessions.map(\.id))
+        let updated = sessions + removed.filter { !existing.contains($0.id) }
+        return write(updated.sorted { $0.date > $1.date })
     }
 
     private func write(_ updated: [SavedSession]) -> Bool {
@@ -60,5 +69,19 @@ final class SessionHistory {
             errorMessage = "Cannot save sets. \(error.localizedDescription)"
             return false
         }
+    }
+}
+
+struct SetStatistics {
+    let reps: [RepResult]
+    var flagged: Int { reps.filter { !$0.faults.isEmpty }.count }
+    var unchecked: Int { reps.filter { $0.checks.isEmpty }.count }
+    var passed: Int { reps.count - flagged - unchecked }
+    var averageToPeak: Double { reps.isEmpty ? 0 : reps.map(\.descent).reduce(0, +) / Double(reps.count) }
+    var averageReturn: Double { reps.isEmpty ? 0 : reps.map(\.ascent).reduce(0, +) / Double(reps.count) }
+    var issues: [(name: String, count: Int, cue: String?)] {
+        let grouped = Dictionary(grouping: reps.flatMap(\.faults), by: \.name)
+        return grouped.map { (name: $0.key, count: $0.value.count, cue: $0.value.first?.cue) }
+            .sorted { $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count }
     }
 }
